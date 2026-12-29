@@ -1,0 +1,28 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KaraTube</title>
+<style>:root{color-scheme:dark}body{margin:0 auto;max-width:640px;padding:12px;background:#1b1340;color:#f5f2ff;font:16px/1.5 sans-serif}h1{color:#ffd84d;margin:0}
+#box{position:sticky;top:0;aspect-ratio:16/9;background:#000}#p{width:100%;height:100%}button,input,select{font:inherit;padding:10px;border-radius:6px;border:1px solid #6d5bb8;background:#2b2062;color:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}#q,#api{flex:1;min-width:0}ul{padding:0}li{display:flex;gap:8px;align-items:center;margin:8px 0}li span{flex:1}</style>
+<h1>KaraTube</h1><div id="box"><div id="p"></div></div>
+<div class="row"><button id="play">เล่น/หยุด</button><button id="next">เพลงถัดไป</button><label>ความเร็ว <select id="spd"><option>0.5<option>0.75<option selected>1<option>1.25<option>1.5</select></label></div>
+<div class="row"><select id="kind"><option value="">ปกติ</option><option value=" karaoke">คาราโอเกะ (ไม่มีเสียงร้อง)</option><option value=" acapella">เสียงร้องล้วน</option></select></div>
+<div class="row"><input id="q" placeholder="ชื่อเพลง หรือวางลิงก์"><button id="find">ค้นหา</button></div><div class="row"><input id="api" type="password" placeholder="YouTube API key (ใช้ค้นหา)"></div>
+<p id="msg" role="status"></p><ul id="res"></ul><h2 id="now">ยังไม่มีเพลง</h2><ul id="list"></ul>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+const $=id=>document.getElementById(id),say=t=>$('msg').textContent=t;let p,ready=false,queue=[],cur=null;
+function onYouTubeIframeAPIReady(){p=new YT.Player('p',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0},events:{onReady:()=>{ready=true;if(!cur)next()},
+onStateChange:e=>{if(e.data===1)p.setPlaybackRate(+$('spd').value);if(e.data===0)next()},onError:()=>{say('คลิปนี้เล่นในแอพไม่ได้');next()}}})}
+function next(){if(!ready)return;cur=queue.shift()||null;cur?p.loadVideoById(cur.id):p.stopVideo();draw()}
+function add(s){queue.push(s);say('เพิ่มเข้าคิวแล้ว');!cur&&ready?next():draw()}
+function item(l,s,btns){const li=document.createElement('li'),t=document.createElement('span');t.textContent=s.title;li.append(t);for(const[n,f]of btns){const b=document.createElement('button');b.textContent=n;b.onclick=f;li.append(b)}l.append(li)}
+function draw(){$('now').textContent=cur?'กำลังเล่น: '+cur.title:'ยังไม่มีเพลง';$('list').textContent='';queue.forEach((s,i)=>item($('list'),s,[['ขึ้นก่อน',()=>{queue.unshift(...queue.splice(i,1));draw()}],['ลบ',()=>{queue.splice(i,1);draw()}]]))}
+$('next').onclick=next;$('play').onclick=()=>{if(ready)p.getPlayerState()===1?p.pauseVideo():p.playVideo()};$('spd').onchange=()=>{if(ready)p.setPlaybackRate(+$('spd').value)};
+try{$('api').value=localStorage.ytkey||''}catch{}
+async function find(){const q=$('q').value.trim();if(!q)return;const id=q.match(/(?:youtu\.be\/|[?&]v=|shorts\/|live\/)([\w-]{11})/)?.[1];
+if(id){add({id,title:'ลิงก์ '+id});$('q').value='';return}
+const key=$('api').value.trim();if(!key)return say('ใส่ API key หรือวางลิงก์ยูทูป');try{localStorage.ytkey=key}catch{}
+try{const j=await(await fetch('https://www.googleapis.com/youtube/v3/search?'+new URLSearchParams({part:'snippet',type:'video',videoEmbeddable:'true',maxResults:8,q:q+$('kind').value,key}))).json();
+if(j.error)throw Error(j.error.message);$('res').textContent='';const d=document.createElement('textarea');
+for(const v of j.items){d.innerHTML=v.snippet.title;const s={id:v.id.videoId,title:d.value};item($('res'),s,[['เพิ่มคิว',()=>add(s)]])}}catch(e){say('ค้นหาไม่สำเร็จ: '+e.message)}}
+$('find').onclick=find;$('q').onkeydown=e=>{if(e.key==='Enter')find()};
+</script></html>
